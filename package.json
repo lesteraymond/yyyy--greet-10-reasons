@@ -1,0 +1,25 @@
+{
+  "name": "10-reasons",
+  "module": "index.ts",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "private": true,
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "vite": "^8.4.6"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  },
+  "dependencies": {
+    "pptx2html": "github:g21589/PPTX2HTML",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

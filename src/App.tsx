@@ -1,0 +1,342 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { convert } from 'pptx2html';
+import reasonsUrl from './assets/reasons.pptx';
+import bgUrl from './assets/bg.ogg';
+import { BottomBar } from './components/BottomBar.tsx';
+import { HorizonBank } from './components/HorizonBank.tsx';
+import { TopBar } from './components/TopBar.tsx';
+
+const EMBED_CSS = `
+html, body {
+  margin: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  background: transparent !important;
+  overflow: hidden !important;
+}
+.pp-deck.pp-deck-active { background: transparent !important; }
+.pp-ui, .pp-progress { display: none !important; }
+`;
+
+interface EmbedPlayer {
+  next: () => void;
+  prev: () => void;
+  goto: (index: number, opts?: Record<string, unknown>) => void;
+  state: () => { slide: number; step: number; steps: number; running: boolean };
+}
+
+interface EmbedWindow extends Window {
+  pptxPlayer?: EmbedPlayer;
+}
+
+function installClickZones(win: EmbedWindow) {
+  const player = win.pptxPlayer;
+  const doc = win.document as Document & { __clickZonesInstalled?: boolean };
+  if (!player || !doc || doc.__clickZonesInstalled) {
+    return;
+  }
+  doc.addEventListener(
+    'click',
+    (event: MouseEvent) => {
+      if (event.button !== 0) {
+        return;
+      }
+      const target = event.target as Element | null;
+      if (
+        target &&
+        typeof target.closest === 'function' &&
+        target.closest('.pp-ui, [data-slide], [data-jump], a[href], .pp-media, .pp-notes, .pp-blank')
+      ) {
+        return;
+      }
+      const deck = doc.querySelector('.pp-deck');
+      if (!deck) {
+        return;
+      }
+      const rect = deck.getBoundingClientRect();
+      if (
+        event.clientX < rect.left ||
+        event.clientX > rect.right ||
+        event.clientY < rect.top ||
+        event.clientY > rect.bottom
+      ) {
+        return;
+      }
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      event.stopPropagation();
+      const state = player.state();
+      if (event.clientX < rect.left + rect.width / 2) {
+        if (state.step > 0) {
+          player.prev();
+        } else if (state.slide > 0) {
+          player.goto(state.slide - 1);
+        }
+      } else {
+        player.next();
+      }
+    },
+    true
+  );
+  doc.__clickZonesInstalled = true;
+}
+
+export default function App() {
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const removeGestureFallbackRef = useRef<(() => void) | null>(null);
+  const [html, setHtml] = useState<string | null>(null);
+  const [current, setCurrent] = useState(0);
+  const [total, setTotal] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [isAudioPlaying, setIsAudioPlaying] = useState(false);
+
+  useEffect(() => {
+    const audio = new Audio(bgUrl);
+    audio.loop = true;
+    audio.preload = 'auto';
+    audio.volume = 0.6;
+    audioRef.current = audio;
+    let started = false;
+
+    function removeGestureListeners() {
+      window.removeEventListener('pointerdown', tryPlay);
+      window.removeEventListener('keydown', tryPlay);
+      window.removeEventListener('touchstart', tryPlay);
+      removeGestureFallbackRef.current = null;
+    }
+
+    function startPlayback() {
+      if (started) {
+        return;
+      }
+      audio.play().catch(() => undefined);
+    }
+
+    function tryPlay(event: Event) {
+      const target = event.target as Element | null;
+      if (
+        target &&
+        typeof target.closest === 'function' &&
+        target.closest('[data-audio-toggle]')
+      ) {
+        return;
+      }
+      startPlayback();
+    }
+
+    const handlePlay = () => {
+      started = true;
+      removeGestureListeners();
+      setIsAudioPlaying(true);
+    };
+
+    const handlePause = () => {
+      setIsAudioPlaying(false);
+    };
+
+    audio.addEventListener('play', handlePlay);
+    audio.addEventListener('pause', handlePause);
+    window.addEventListener('pointerdown', tryPlay, { passive: true });
+    window.addEventListener('keydown', tryPlay);
+    window.addEventListener('touchstart', tryPlay, { passive: true });
+    removeGestureFallbackRef.current = removeGestureListeners;
+    startPlayback();
+
+    return () => {
+      removeGestureListeners();
+      audio.removeEventListener('play', handlePlay);
+      audio.removeEventListener('pause', handlePause);
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+      if (audioRef.current === audio) {
+        audioRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await fetch(reasonsUrl);
+        if (!response.ok) {
+          throw new Error(`Failed to load presentation (${response.status})`);
+        }
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        const { html: documentHtml, presentation } = convert(bytes, {
+          title: 'reasons.pptx',
+          extraCss: EMBED_CSS,
+        });
+        if (cancelled) {
+          return;
+        }
+        setTotal(presentation.slides.length);
+        setHtml(documentHtml);
+        setError(null);
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : String(err));
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const getPlayer = useCallback((): EmbedPlayer | null => {
+    const win = iframeRef.current?.contentWindow as EmbedWindow | null;
+    if (win) {
+      installClickZones(win);
+    }
+    return win?.pptxPlayer ?? null;
+  }, []);
+
+  const handleIframeLoad = useCallback(() => {
+    const win = iframeRef.current?.contentWindow as EmbedWindow | null;
+    if (win) {
+      installClickZones(win);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!html) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      const player = getPlayer();
+      if (!player) {
+        return;
+      }
+      const state = player.state();
+      if (typeof state.slide === 'number') {
+        setCurrent(state.slide);
+      }
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [html, getPlayer]);
+
+  const goPrev = useCallback(() => {
+    const player = getPlayer();
+    if (!player) {
+      return;
+    }
+    const state = player.state();
+    if (state.step > 0) {
+      player.prev();
+      return;
+    }
+    const order = state.slide;
+    if (order > 0) {
+      player.goto(order - 1);
+    }
+  }, [getPlayer]);
+
+  const goNext = useCallback(() => {
+    getPlayer()?.next();
+  }, [getPlayer]);
+
+  const goTo = useCallback(
+    (index: number) => {
+      getPlayer()?.goto(index);
+    },
+    [getPlayer]
+  );
+
+  useEffect(() => {
+    if (!html) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(target.tagName))
+      ) {
+        return;
+      }
+      if (event.key === 'ArrowRight' || event.key === 'PageDown' || event.key === ' ') {
+        event.preventDefault();
+        goNext();
+      } else if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
+        event.preventDefault();
+        goPrev();
+      } else if (event.key === 'Home') {
+        event.preventDefault();
+        goTo(0);
+      } else if (event.key === 'End') {
+        event.preventDefault();
+        goTo(Math.max(0, total - 1));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [html, total, goNext, goPrev, goTo]);
+
+  const toggleAudio = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio) {
+      return;
+    }
+    if (audio.paused) {
+      audio.play().catch(() => undefined);
+    } else {
+      audio.pause();
+      removeGestureFallbackRef.current?.();
+    }
+  }, []);
+
+  const handleDownload = useCallback(() => {
+    const link = document.createElement('a');
+    link.href = reasonsUrl;
+    link.download = 'reasons.pptx';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  }, []);
+
+  return (
+    <>
+      <HorizonBank />
+      <div className="viewer">
+        <TopBar
+          current={current}
+          total={total}
+          isAudioPlaying={isAudioPlaying}
+          onToggleAudio={toggleAudio}
+          onDownload={handleDownload}
+        />
+        <main className="stage">
+          <div className="slide-frame">
+            {error ? (
+              <div className="viewer-error" role="alert">
+                {error}
+              </div>
+            ) : html ? (
+              <iframe
+                ref={iframeRef}
+                className="pptx-embed"
+                title="reasons.pptx"
+                srcDoc={html}
+                onLoad={handleIframeLoad}
+              />
+            ) : (
+              <div className="viewer-loading">Loading presentation…</div>
+            )}
+          </div>
+        </main>
+        <BottomBar
+          current={current}
+          total={total}
+          onPrev={goPrev}
+          onNext={goNext}
+          onSelect={goTo}
+          isFirst={current === 0}
+          isLast={total === 0 || current >= total - 1}
+        />
+      </div>
+    </>
+  );
+}
