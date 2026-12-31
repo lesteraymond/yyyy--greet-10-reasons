@@ -7,19 +7,19 @@ import { HorizonBank } from './components/HorizonBank.tsx';
 import { TopBar } from './components/TopBar.tsx';
 
 const EMBED_CSS = `
-:root { color-scheme: only light !important; }
+:root { color-scheme: light dark !important; }
 html, body {
   margin: 0 !important;
   width: 100% !important;
   height: 100% !important;
   background: transparent !important;
   overflow: hidden !important;
-  color-scheme: only light !important;
+  color-scheme: light dark !important;
   forced-color-adjust: none !important;
   -webkit-text-size-adjust: none !important;
 }
 .pp-deck, .pp-stage, .pp-slide, .pp-bg {
-  color-scheme: only light !important;
+  color-scheme: light dark !important;
   forced-color-adjust: none !important;
   filter: none !important;
 }
@@ -183,7 +183,7 @@ export default function App() {
         }
         const protectedHtml = documentHtml.replace(
           /<head([^>]*)>/i,
-          '<head$1><meta name="color-scheme" content="only light" /><meta name="supported-color-schemes" content="light" />'
+          '<head$1><meta name="color-scheme" content="light dark" /><meta name="supported-color-schemes" content="light dark" />'
         );
         setTotal(presentation.slides.length);
         setHtml(protectedHtml);
