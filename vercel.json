@@ -1,0 +1,12 @@
+{
+  "rewrites": [
+    {
+      "source": "/ppt",
+      "destination": "/"
+    },
+    {
+      "source": "/ppt/:path*",
+      "destination": "/:path*"
+    }
+  ]
+}
