@@ -4,6 +4,7 @@ interface TopBarProps {
   isAudioPlaying: boolean;
   isAudioReady: boolean;
   onToggleAudio: () => void;
+  onReplay: () => void;
   onDownload: () => void;
 }
 
@@ -13,6 +14,7 @@ export function TopBar({
   isAudioPlaying,
   isAudioReady,
   onToggleAudio,
+  onReplay,
   onDownload,
 }: TopBarProps) {
   return (
@@ -38,6 +40,15 @@ export function TopBar({
               <path d="M8 5.5v13l11-6.5-11-6.5Z" fill="currentColor" />
             </svg>
           )}
+        </button>
+        <button
+          type="button"
+          className="download-btn"
+          onClick={onReplay}
+          disabled={!isAudioReady}
+          aria-label="Play again from the first slide"
+        >
+          Play again
         </button>
         <button type="button" className="download-btn" onClick={onDownload}>
           Download .pptx

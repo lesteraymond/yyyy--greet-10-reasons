@@ -489,6 +489,23 @@ export default function App() {
     }
   }, [attemptAudioPlayback]);
 
+  const replayPresentation = useCallback(() => {
+    const audio = audioRef.current;
+    const player = getPlayer();
+    slideScheduleStartTimeRef.current = 0;
+    lastSyncedSlideRef.current = 0;
+    player?.goto(0, { instant: true });
+
+    if (audio) {
+      if (audio.currentTime !== 0) {
+        audio.currentTime = 0;
+      }
+      if (audio.paused) {
+        attemptAudioPlayback(audio);
+      }
+    }
+  }, [attemptAudioPlayback, getPlayer]);
+
   const handleDownload = useCallback(() => {
     const link = document.createElement('a');
     link.href = reasonsUrl;
@@ -508,6 +525,7 @@ export default function App() {
           isAudioPlaying={isAudioPlaying}
           isAudioReady={isPresentationReady}
           onToggleAudio={toggleAudio}
+          onReplay={replayPresentation}
           onDownload={handleDownload}
         />
         <main className="stage">
