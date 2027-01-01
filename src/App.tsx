@@ -27,7 +27,7 @@ html, body {
 .pp-ui, .pp-progress { display: none !important; }
 `;
 
-const SLIDE_INTERVAL_SECONDS = 2.5;
+const SLIDE_INTERVAL_SECONDS = 5;
 
 interface EmbedPlayer {
   next: () => void;
@@ -97,6 +97,8 @@ export default function App() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const removeGestureFallbackRef = useRef<(() => void) | null>(null);
   const totalRef = useRef(0);
+  const slideScheduleStartTimeRef = useRef(0);
+  const lastSyncedSlideRef = useRef<number | null>(null);
   const [html, setHtml] = useState<string | null>(null);
   const [current, setCurrent] = useState(0);
   const [total, setTotal] = useState(0);
@@ -124,18 +126,32 @@ export default function App() {
       }
 
       const currentTime = audio.currentTime;
-      const target =
-        Math.floor(currentTime / SLIDE_INTERVAL_SECONDS) % slideCount;
       const looped = currentTime + 0.5 < lastAudioTime;
       const state = player.state();
 
       if (!presentationStarted) {
-        player.goto(target, { instant: true });
+        slideScheduleStartTimeRef.current = currentTime;
+        lastSyncedSlideRef.current = 0;
+        player.goto(0, { instant: true });
         presentationStarted = true;
       } else if (looped) {
+        slideScheduleStartTimeRef.current = currentTime;
+        lastSyncedSlideRef.current = 0;
         player.goto(0);
-      } else if (state.slide !== target) {
-        player.goto(target);
+      } else {
+        if (
+          lastSyncedSlideRef.current !== null &&
+          state.slide !== lastSyncedSlideRef.current
+        ) {
+          slideScheduleStartTimeRef.current =
+            currentTime - state.slide * SLIDE_INTERVAL_SECONDS;
+        }
+        const elapsed = currentTime - slideScheduleStartTimeRef.current;
+        const target = Math.floor(elapsed / SLIDE_INTERVAL_SECONDS) % slideCount;
+        if (state.slide !== target) {
+          player.goto(target);
+        }
+        lastSyncedSlideRef.current = target;
       }
       lastAudioTime = currentTime;
     }
@@ -284,6 +300,17 @@ export default function App() {
     return win?.pptxPlayer ?? null;
   }, []);
 
+  const resetSlideSchedule = useCallback((player: EmbedPlayer) => {
+    const audio = audioRef.current;
+    if (!audio) {
+      return;
+    }
+    const slide = player.state().slide;
+    slideScheduleStartTimeRef.current =
+      audio.currentTime - slide * SLIDE_INTERVAL_SECONDS;
+    lastSyncedSlideRef.current = slide;
+  }, []);
+
   const handleIframeLoad = useCallback(() => {
     const win = iframeRef.current?.contentWindow as EmbedWindow | null;
     if (win) {
@@ -316,23 +343,35 @@ export default function App() {
     const state = player.state();
     if (state.step > 0) {
       player.prev();
+      resetSlideSchedule(player);
       return;
     }
     const order = state.slide;
     if (order > 0) {
       player.goto(order - 1);
     }
-  }, [getPlayer]);
+    resetSlideSchedule(player);
+  }, [getPlayer, resetSlideSchedule]);
 
   const goNext = useCallback(() => {
-    getPlayer()?.next();
-  }, [getPlayer]);
+    const player = getPlayer();
+    if (!player) {
+      return;
+    }
+    player.next();
+    resetSlideSchedule(player);
+  }, [getPlayer, resetSlideSchedule]);
 
   const goTo = useCallback(
     (index: number) => {
-      getPlayer()?.goto(index);
+      const player = getPlayer();
+      if (!player) {
+        return;
+      }
+      player.goto(index);
+      resetSlideSchedule(player);
     },
-    [getPlayer]
+    [getPlayer, resetSlideSchedule]
   );
 
   useEffect(() => {
