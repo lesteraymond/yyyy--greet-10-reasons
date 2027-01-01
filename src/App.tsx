@@ -492,7 +492,7 @@ export default function App() {
             }
           }}
         >
-          <span>Tap to start music and presentation</span>
+          <span>Tap to start</span>
         </button>
       )}
     </>
