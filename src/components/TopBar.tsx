@@ -51,11 +51,22 @@ export function TopBar({
         >
           Play again
         </button>
-        <button type="button" className="download-btn" onClick={onDownload}>
-          Download .pptx
+        <button
+          type="button"
+          className="download-btn download-file-btn"
+          onClick={onDownload}
+          aria-label="Download presentation as a PowerPoint file"
+        >
+          <span className="download-label-full">Download .pptx</span>
+          <span className="download-label-compact">Download</span>
         </button>
         <div className="slide-count">
-          {total > 0 ? `Slide ${current + 1} of ${total}` : 'Loading...'}
+          <span className="slide-count-full">
+            {total > 0 ? `Slide ${current + 1} of ${total}` : 'Loading...'}
+          </span>
+          <span className="slide-count-compact">
+            {total > 0 ? `${current + 1}/${total}` : '...'}
+          </span>
         </div>
       </div>
     </header>
