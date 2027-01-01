@@ -112,6 +112,7 @@ export default function App() {
       window.removeEventListener('pointerdown', tryPlay);
       window.removeEventListener('keydown', tryPlay);
       window.removeEventListener('touchstart', tryPlay);
+      window.removeEventListener('load', startPlayback);
       removeGestureFallbackRef.current = null;
     }
 
@@ -149,6 +150,7 @@ export default function App() {
     window.addEventListener('pointerdown', tryPlay, { passive: true });
     window.addEventListener('keydown', tryPlay);
     window.addEventListener('touchstart', tryPlay, { passive: true });
+    window.addEventListener('load', startPlayback, { once: true });
     removeGestureFallbackRef.current = removeGestureListeners;
     startPlayback();
 
