@@ -158,15 +158,20 @@ body,
 }
 
 .audio-btn {
-  width: 34px;
+  width: auto;
   height: 34px;
-  padding: 0;
+  gap: 6px;
+  padding: 0 10px;
 }
 
 .audio-btn svg {
   display: block;
   width: 16px;
   height: 16px;
+}
+
+.audio-btn span {
+  font-size: 0.72rem;
 }
 
 .download-btn:hover:not(:disabled),

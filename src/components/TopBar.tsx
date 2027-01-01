@@ -40,6 +40,7 @@ export function TopBar({
               <path d="M8 5.5v13l11-6.5-11-6.5Z" fill="currentColor" />
             </svg>
           )}
+          <span>Music</span>
         </button>
         <button
           type="button"
