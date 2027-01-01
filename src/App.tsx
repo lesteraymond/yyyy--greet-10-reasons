@@ -107,6 +107,7 @@ export default function App() {
     audio.volume = 0.6;
     audioRef.current = audio;
     let started = false;
+    let resumeWhenVisible = false;
 
     function removeGestureListeners() {
       window.removeEventListener('pointerdown', tryPlay);
@@ -130,8 +131,17 @@ export default function App() {
 
     function handleVisibilityChange() {
       if (document.visibilityState === 'hidden') {
+        resumeWhenVisible = !audio.paused;
         stopPlayback();
+      } else if (resumeWhenVisible) {
+        resumeWhenVisible = false;
+        audio.play().catch(() => undefined);
       }
+    }
+
+    function handlePageHide() {
+      resumeWhenVisible = false;
+      stopPlayback();
     }
 
     function tryPlay(event: Event) {
@@ -159,7 +169,7 @@ export default function App() {
     audio.addEventListener('play', handlePlay);
     audio.addEventListener('pause', handlePause);
     document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('pagehide', stopPlayback);
+    window.addEventListener('pagehide', handlePageHide);
     window.addEventListener('pointerdown', tryPlay, { passive: true });
     window.addEventListener('keydown', tryPlay);
     window.addEventListener('touchstart', tryPlay, { passive: true });
@@ -172,7 +182,7 @@ export default function App() {
       audio.removeEventListener('play', handlePlay);
       audio.removeEventListener('pause', handlePause);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('pagehide', stopPlayback);
+      window.removeEventListener('pagehide', handlePageHide);
       audio.pause();
       audio.removeAttribute('src');
       audio.load();
