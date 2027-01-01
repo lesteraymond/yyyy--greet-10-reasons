@@ -107,6 +107,7 @@ export default function App() {
   const [isAudioPlaying, setIsAudioPlaying] = useState(false);
   const [showAudioStartPrompt, setShowAudioStartPrompt] = useState(false);
   const [isPresentationReady, setIsPresentationReady] = useState(false);
+  const [presentationProgress, setPresentationProgress] = useState<number | null>(null);
 
   const attemptAudioPlayback = useCallback((audio: HTMLAudioElement) => {
     if (!isPresentationReadyRef.current) {
@@ -286,7 +287,48 @@ export default function App() {
         if (!response.ok) {
           throw new Error(`Failed to load presentation (${response.status})`);
         }
-        const bytes = new Uint8Array(await response.arrayBuffer());
+        const contentLength = Number(response.headers.get('content-length'));
+        const hasContentLength = Number.isFinite(contentLength) && contentLength > 0;
+        setPresentationProgress(hasContentLength ? 0 : null);
+
+        let bytes: Uint8Array;
+        if (response.body) {
+          const reader = response.body.getReader();
+          const chunks: Uint8Array[] = [];
+          let received = 0;
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) {
+              break;
+            }
+            if (!value) {
+              continue;
+            }
+            chunks.push(value);
+            received += value.byteLength;
+            if (hasContentLength) {
+              setPresentationProgress(
+                Math.min(90, Math.round((received / contentLength) * 90))
+              );
+            }
+          }
+          bytes = new Uint8Array(received);
+          let offset = 0;
+          for (const chunk of chunks) {
+            bytes.set(chunk, offset);
+            offset += chunk.byteLength;
+          }
+        } else {
+          bytes = new Uint8Array(await response.arrayBuffer());
+        }
+
+        setPresentationProgress(95);
+        await new Promise<void>((resolve) => {
+          window.requestAnimationFrame(() => resolve());
+        });
+        if (cancelled) {
+          return;
+        }
         const { html: documentHtml, presentation } = convert(bytes, {
           title: 'reasons.pptx',
           extraCss: EMBED_CSS,
@@ -351,6 +393,7 @@ export default function App() {
       if (!isPresentationReadyRef.current) {
         isPresentationReadyRef.current = true;
         setIsPresentationReady(true);
+        setPresentationProgress(100);
         const audio = audioRef.current;
         if (audio) {
           attemptAudioPlayback(audio);
@@ -481,9 +524,7 @@ export default function App() {
                 srcDoc={html}
                 onLoad={handleIframeLoad}
               />
-            ) : (
-              <div className="viewer-loading">Loading presentation…</div>
-            )}
+            ) : null}
           </div>
         </main>
         <BottomBar
@@ -496,7 +537,38 @@ export default function App() {
           isLast={total === 0 || current >= total - 1}
         />
       </div>
-      {showAudioStartPrompt && (
+      {!isPresentationReady && !error && (
+        <div
+          className="presentation-loading-overlay"
+          role="status"
+          aria-live="polite"
+        >
+          <div className="presentation-loading-card">
+            <div className="presentation-loading-label">
+              <span>Loading presentation</span>
+              {presentationProgress !== null && <span>{presentationProgress}%</span>}
+            </div>
+            <div
+              className="presentation-progress-track"
+              role="progressbar"
+              aria-label="Presentation loading progress"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={presentationProgress ?? undefined}
+            >
+              <span
+                className={`presentation-progress-bar${presentationProgress === null ? ' indeterminate' : ''}`}
+                style={
+                  presentationProgress === null
+                    ? undefined
+                    : { width: `${presentationProgress}%` }
+                }
+              />
+            </div>
+          </div>
+        </div>
+      )}
+      {showAudioStartPrompt && isPresentationReady && (
         <button
           type="button"
           className="audio-start-overlay"
