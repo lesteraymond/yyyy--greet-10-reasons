@@ -27,6 +27,8 @@ html, body {
 .pp-ui, .pp-progress { display: none !important; }
 `;
 
+const SLIDE_INTERVAL_SECONDS = 1.5;
+
 interface EmbedPlayer {
   next: () => void;
   prev: () => void;
@@ -117,16 +119,13 @@ export default function App() {
       const win = iframeRef.current?.contentWindow as EmbedWindow | null;
       const player = win?.pptxPlayer;
       const slideCount = totalRef.current;
-      const duration = audio.duration;
-      if (!player || !slideCount || !Number.isFinite(duration) || duration <= 0) {
+      if (!player || !slideCount) {
         return;
       }
 
       const currentTime = audio.currentTime;
-      const target = Math.min(
-        slideCount - 1,
-        Math.floor((currentTime / duration) * slideCount)
-      );
+      const target =
+        Math.floor(currentTime / SLIDE_INTERVAL_SECONDS) % slideCount;
       const looped = currentTime + 0.5 < lastAudioTime;
       const state = player.state();
 
