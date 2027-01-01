@@ -2,6 +2,7 @@ interface TopBarProps {
   current: number;
   total: number;
   isAudioPlaying: boolean;
+  isAudioReady: boolean;
   onToggleAudio: () => void;
   onDownload: () => void;
 }
@@ -10,6 +11,7 @@ export function TopBar({
   current,
   total,
   isAudioPlaying,
+  isAudioReady,
   onToggleAudio,
   onDownload,
 }: TopBarProps) {
@@ -20,6 +22,7 @@ export function TopBar({
           type="button"
           className="audio-btn"
           onClick={onToggleAudio}
+          disabled={!isAudioReady}
           aria-pressed={isAudioPlaying}
           aria-label={isAudioPlaying ? 'Pause music' : 'Play music'}
           title={isAudioPlaying ? 'Pause music' : 'Play music'}

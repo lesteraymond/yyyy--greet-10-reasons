@@ -170,10 +170,15 @@ body,
 }
 
 .download-btn:hover,
-.audio-btn:hover {
+.audio-btn:hover:not(:disabled) {
   background-color: var(--navy);
   border-color: var(--navy);
   color: #FFFFFF;
+}
+
+.audio-btn:disabled {
+  cursor: wait;
+  opacity: 0.55;
 }
 
 .slide-count {

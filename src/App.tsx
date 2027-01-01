@@ -99,14 +99,19 @@ export default function App() {
   const totalRef = useRef(0);
   const slideScheduleStartTimeRef = useRef(0);
   const lastSyncedSlideRef = useRef<number | null>(null);
+  const isPresentationReadyRef = useRef(false);
   const [html, setHtml] = useState<string | null>(null);
   const [current, setCurrent] = useState(0);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [isAudioPlaying, setIsAudioPlaying] = useState(false);
   const [showAudioStartPrompt, setShowAudioStartPrompt] = useState(false);
+  const [isPresentationReady, setIsPresentationReady] = useState(false);
 
   const attemptAudioPlayback = useCallback((audio: HTMLAudioElement) => {
+    if (!isPresentationReadyRef.current) {
+      return;
+    }
     audio.play().then(() => {
       setShowAudioStartPrompt(false);
     }).catch((error: unknown) => {
@@ -192,7 +197,7 @@ export default function App() {
     }
 
     function startPlayback() {
-      if (started) {
+      if (started || !isPresentationReadyRef.current) {
         return;
       }
       attemptAudioPlayback(audio);
@@ -219,6 +224,9 @@ export default function App() {
     }
 
     function tryPlay(event: Event) {
+      if (!isPresentationReadyRef.current) {
+        return;
+      }
       const target = event.target as Element | null;
       if (
         target &&
@@ -340,13 +348,21 @@ export default function App() {
       if (!player) {
         return;
       }
+      if (!isPresentationReadyRef.current) {
+        isPresentationReadyRef.current = true;
+        setIsPresentationReady(true);
+        const audio = audioRef.current;
+        if (audio) {
+          attemptAudioPlayback(audio);
+        }
+      }
       const state = player.state();
       if (typeof state.slide === 'number') {
         setCurrent(state.slide);
       }
     }, 100);
     return () => window.clearInterval(timer);
-  }, [html, getPlayer]);
+  }, [html, getPlayer, attemptAudioPlayback]);
 
   const goPrev = useCallback(() => {
     const player = getPlayer();
@@ -447,6 +463,7 @@ export default function App() {
           current={current}
           total={total}
           isAudioPlaying={isAudioPlaying}
+          isAudioReady={isPresentationReady}
           onToggleAudio={toggleAudio}
           onDownload={handleDownload}
         />
