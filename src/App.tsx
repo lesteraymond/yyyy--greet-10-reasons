@@ -94,6 +94,7 @@ export default function App() {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const removeGestureFallbackRef = useRef<(() => void) | null>(null);
+  const totalRef = useRef(0);
   const [html, setHtml] = useState<string | null>(null);
   const [current, setCurrent] = useState(0);
   const [total, setTotal] = useState(0);
@@ -108,6 +109,52 @@ export default function App() {
     audioRef.current = audio;
     let started = false;
     let resumeWhenVisible = false;
+    let presentationStarted = false;
+    let slideSyncTimer: number | null = null;
+    let lastAudioTime = 0;
+
+    function syncPresentationToMusic() {
+      const win = iframeRef.current?.contentWindow as EmbedWindow | null;
+      const player = win?.pptxPlayer;
+      const slideCount = totalRef.current;
+      const duration = audio.duration;
+      if (!player || !slideCount || !Number.isFinite(duration) || duration <= 0) {
+        return;
+      }
+
+      const currentTime = audio.currentTime;
+      const target = Math.min(
+        slideCount - 1,
+        Math.floor((currentTime / duration) * slideCount)
+      );
+      const looped = currentTime + 0.5 < lastAudioTime;
+      const state = player.state();
+
+      if (!presentationStarted) {
+        player.goto(target, { instant: true });
+        presentationStarted = true;
+      } else if (looped) {
+        player.goto(0);
+      } else if (state.slide !== target) {
+        player.goto(target);
+      }
+      lastAudioTime = currentTime;
+    }
+
+    function startSlideSync() {
+      if (slideSyncTimer !== null) {
+        return;
+      }
+      syncPresentationToMusic();
+      slideSyncTimer = window.setInterval(syncPresentationToMusic, 100);
+    }
+
+    function stopSlideSync() {
+      if (slideSyncTimer !== null) {
+        window.clearInterval(slideSyncTimer);
+        slideSyncTimer = null;
+      }
+    }
 
     function removeGestureListeners() {
       window.removeEventListener('pointerdown', tryPlay);
@@ -160,10 +207,12 @@ export default function App() {
       started = true;
       removeGestureListeners();
       setIsAudioPlaying(true);
+      startSlideSync();
     };
 
     const handlePause = () => {
       setIsAudioPlaying(false);
+      stopSlideSync();
     };
 
     audio.addEventListener('play', handlePlay);
@@ -179,6 +228,7 @@ export default function App() {
 
     return () => {
       removeGestureListeners();
+      stopSlideSync();
       audio.removeEventListener('play', handlePlay);
       audio.removeEventListener('pause', handlePause);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
@@ -212,6 +262,7 @@ export default function App() {
           /<head([^>]*)>/i,
           '<head$1><meta name="color-scheme" content="light dark" /><meta name="supported-color-schemes" content="light dark" />'
         );
+        totalRef.current = presentation.slides.length;
         setTotal(presentation.slides.length);
         setHtml(protectedHtml);
         setError(null);
