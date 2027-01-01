@@ -27,7 +27,7 @@ html, body {
 .pp-ui, .pp-progress { display: none !important; }
 `;
 
-const SLIDE_INTERVAL_SECONDS = 1.5;
+const SLIDE_INTERVAL_SECONDS = 2.5;
 
 interface EmbedPlayer {
   next: () => void;
