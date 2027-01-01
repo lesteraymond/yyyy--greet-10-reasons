@@ -611,6 +611,7 @@ button:focus-visible {
     white-space: nowrap;
   }
   .audio-btn {
+    height: auto;
     gap: 4px;
   }
   .audio-btn span {
@@ -629,7 +630,7 @@ button:focus-visible {
     min-width: 0;
     max-width: 108px;
     justify-content: center;
-    padding: 4px;
+    padding: 5px 4px;
     font-size: 0.64rem;
   }
   .stage {
