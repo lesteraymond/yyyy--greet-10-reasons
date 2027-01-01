@@ -597,15 +597,24 @@ button:focus-visible {
     padding: 10px 14px 0;
   }
   .topbar-actions {
+    width: 100%;
     gap: 4px;
+    justify-content: flex-end;
+  }
+  .audio-btn,
+  .download-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 108px;
+    padding: 5px 4px;
+    font-size: 0.64rem;
+    white-space: nowrap;
   }
   .audio-btn {
     gap: 4px;
-    padding: 0 7px;
   }
-  .download-btn {
-    padding: 5px 8px;
-    font-size: 0.72rem;
+  .audio-btn span {
+    font-size: 0.64rem;
   }
   .download-label-full,
   .slide-count-full {
