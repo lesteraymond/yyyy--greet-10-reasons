@@ -123,6 +123,17 @@ export default function App() {
       audio.play().catch(() => undefined);
     }
 
+    function stopPlayback() {
+      audio.pause();
+      removeGestureListeners();
+    }
+
+    function handleVisibilityChange() {
+      if (document.visibilityState === 'hidden') {
+        stopPlayback();
+      }
+    }
+
     function tryPlay(event: Event) {
       const target = event.target as Element | null;
       if (
@@ -147,6 +158,8 @@ export default function App() {
 
     audio.addEventListener('play', handlePlay);
     audio.addEventListener('pause', handlePause);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pagehide', stopPlayback);
     window.addEventListener('pointerdown', tryPlay, { passive: true });
     window.addEventListener('keydown', tryPlay);
     window.addEventListener('touchstart', tryPlay, { passive: true });
@@ -158,6 +171,8 @@ export default function App() {
       removeGestureListeners();
       audio.removeEventListener('play', handlePlay);
       audio.removeEventListener('pause', handlePause);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pagehide', stopPlayback);
       audio.pause();
       audio.removeAttribute('src');
       audio.load();
