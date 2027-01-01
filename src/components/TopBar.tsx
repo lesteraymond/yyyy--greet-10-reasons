@@ -65,7 +65,7 @@ export function TopBar({
             {total > 0 ? `Slide ${current + 1} of ${total}` : 'Loading...'}
           </span>
           <span className="slide-count-compact">
-            {total > 0 ? `${current + 1}/${total}` : '...'}
+            {total > 0 ? `Slide ${current + 1}/${total}` : 'Slide...'}
           </span>
         </div>
       </div>

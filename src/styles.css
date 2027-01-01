@@ -616,8 +616,8 @@ button:focus-visible {
     display: inline;
   }
   .slide-count {
-    padding: 5px 8px;
-    font-size: 0.72rem;
+    padding: 4px 6px;
+    font-size: 0.68rem;
   }
   .stage {
     padding: 10px 12px;
