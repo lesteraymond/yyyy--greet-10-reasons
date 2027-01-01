@@ -104,6 +104,18 @@ export default function App() {
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [isAudioPlaying, setIsAudioPlaying] = useState(false);
+  const [showAudioStartPrompt, setShowAudioStartPrompt] = useState(false);
+
+  const attemptAudioPlayback = useCallback((audio: HTMLAudioElement) => {
+    audio.play().then(() => {
+      setShowAudioStartPrompt(false);
+    }).catch((error: unknown) => {
+      setShowAudioStartPrompt(true);
+      if (!(error instanceof DOMException && error.name === 'NotAllowedError')) {
+        console.error('Audio playback failed', error);
+      }
+    });
+  }, []);
 
   useEffect(() => {
     const audio = new Audio(bgUrl);
@@ -183,7 +195,7 @@ export default function App() {
       if (started) {
         return;
       }
-      audio.play().catch(() => undefined);
+      attemptAudioPlayback(audio);
     }
 
     function stopPlayback() {
@@ -197,7 +209,7 @@ export default function App() {
         stopPlayback();
       } else if (resumeWhenVisible) {
         resumeWhenVisible = false;
-        audio.play().catch(() => undefined);
+        attemptAudioPlayback(audio);
       }
     }
 
@@ -211,7 +223,7 @@ export default function App() {
       if (
         target &&
         typeof target.closest === 'function' &&
-        target.closest('[data-audio-toggle]')
+        target.closest('[data-audio-toggle], [data-audio-start]')
       ) {
         return;
       }
@@ -222,6 +234,7 @@ export default function App() {
       started = true;
       removeGestureListeners();
       setIsAudioPlaying(true);
+      setShowAudioStartPrompt(false);
       startSlideSync();
     };
 
@@ -255,7 +268,7 @@ export default function App() {
         audioRef.current = null;
       }
     };
-  }, []);
+  }, [attemptAudioPlayback]);
 
   useEffect(() => {
     let cancelled = false;
@@ -410,12 +423,12 @@ export default function App() {
       return;
     }
     if (audio.paused) {
-      audio.play().catch(() => undefined);
+      attemptAudioPlayback(audio);
     } else {
       audio.pause();
       removeGestureFallbackRef.current?.();
     }
-  }, []);
+  }, [attemptAudioPlayback]);
 
   const handleDownload = useCallback(() => {
     const link = document.createElement('a');
@@ -466,6 +479,22 @@ export default function App() {
           isLast={total === 0 || current >= total - 1}
         />
       </div>
+      {showAudioStartPrompt && (
+        <button
+          type="button"
+          className="audio-start-overlay"
+          data-audio-start
+          aria-label="Start music and presentation"
+          onClick={() => {
+            const audio = audioRef.current;
+            if (audio) {
+              attemptAudioPlayback(audio);
+            }
+          }}
+        >
+          <span>Tap to start music and presentation</span>
+        </button>
+      )}
     </>
   );
 }
